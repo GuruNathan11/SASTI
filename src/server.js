@@ -50,6 +50,7 @@ app.use('/api/settings', member, settings);
 app.use('/api/dashboard', member, dashboardRoutes);
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'NOT_FOUND' }));
+app.use('/', (req, res) => res.status(200).json("Welcome To Kandha Sasti Thirupani Kulu"));
 
 // Serve the built React app when it exists (single Render service for web + API)
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
