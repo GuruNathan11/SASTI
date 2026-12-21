@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { Contribution, User, getSettings, PAYMENT_MODES } from '../models/index.js';
+import { Contribution, User, getSettings, amountFor, PAYMENT_MODES } from '../models/index.js';
 import { requireAdmin } from '../middleware/auth.js';
 import { ah, bad, isId, notFound, str, toAmount, toDate } from '../utils/helpers.js';
 
@@ -30,10 +30,11 @@ r.get(
     const records = await Contribution.find({ year }).sort({ month: 1 }).lean();
     const userIdsWithRecords = [...new Set(records.map((x) => x.user.toString()))];
     const members = await User.find({ $or: [{ active: true, isMember: true }, { _id: { $in: userIdsWithRecords } }] })
-      .select('name username active role isMember')
+      .select('name username active role isMember monthlyAmount')
       .sort({ name: 1 })
       .lean();
     const settings = await getSettings();
+    for (const m of members) m.monthlyAmount = amountFor(m, settings);
     res.json({ year, monthlyAmount: settings.monthlyAmount, members, records });
   })
 );
@@ -44,12 +45,13 @@ r.post(
   requireAdmin,
   ah(async (req, res) => {
     const { userId } = req.body;
-    if (!isId(userId) || !(await User.exists({ _id: userId }))) throw bad('INVALID_MEMBER');
+    const member = isId(userId) ? await User.findById(userId).select('monthlyAmount') : null;
+    if (!member) throw bad('INVALID_MEMBER');
     const year = parseYear(req.body.year);
     const months = [...new Set((req.body.months || []).map(Number))].filter((m) => m >= 1 && m <= 12);
     if (!months.length) throw bad('SELECT_MONTHS');
     const settings = await getSettings();
-    const amount = req.body.amount === undefined || req.body.amount === '' ? settings.monthlyAmount : toAmount(req.body.amount);
+    const amount = req.body.amount === undefined || req.body.amount === '' ? amountFor(member, settings) : toAmount(req.body.amount);
     const paidDate = toDate(req.body.paidDate);
     const mode = PAYMENT_MODES.includes(req.body.mode) ? req.body.mode : 'cash';
     const note = str(req.body.note);

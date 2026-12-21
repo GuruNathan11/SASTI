@@ -17,6 +17,9 @@ const userSchema = new Schema(
     active: { type: Boolean, default: true },
     // true = pays the monthly contribution and appears in the member tables
     isMember: { type: Boolean, default: true },
+    // Monthly contribution for this member (one of the amounts in Settings.plans).
+    // Empty = the default amount (the first plan).
+    monthlyAmount: { type: Number, min: 0 },
     mustChangePassword: { type: Boolean, default: true },
     language: { type: String, enum: LANGUAGES, default: 'ta' },
     // Clothing sizes: each member edits their own, admin can edit anyone's
@@ -111,16 +114,33 @@ const settingsSchema = new Schema(
     groupNameTa: { type: String, default: 'கந்த சஷ்டி திருப்பணி குழு மம்சாபுரம்' },
     taglineEn: { type: String, default: 'Vel Vel Murugan' },
     taglineTa: { type: String, default: 'வேல் வேல் முருகன்' },
+    // Default monthly amount (always kept equal to the first plan's amount)
     monthlyAmount: { type: Number, default: 500, min: 0 },
+    // Monthly amount options, each with its own payment QR code
+    plans: {
+      type: [
+        {
+          _id: false,
+          amount: { type: Number, required: true, min: 1 },
+          qrImage: { type: String, default: '' },
+        },
+      ],
+      default: () => [{ amount: 500, qrImage: '' }, { amount: 300, qrImage: '' }],
+    },
     upiId: { type: String, default: '' },
     payeeName: { type: String, default: '' },
-    qrImage: { type: String, default: '' }, // data URL (PNG/JPEG), stored in DB so it survives redeploys
+    qrImage: { type: String, default: '' }, // older single QR; moved into plans on start
     shirtSizes: { type: [String], default: ['36', '38', '40', '42', '44', '46'] },
     paniyanSizes: { type: [String], default: ['75', '80', '85', '90', '95', '100', '105'] },
   },
   { timestamps: true }
 );
 export const Settings = model('Settings', settingsSchema);
+
+/** A member's monthly amount, falling back to the default. */
+export function amountFor(user, settings) {
+  return typeof user?.monthlyAmount === 'number' ? user.monthlyAmount : settings.monthlyAmount;
+}
 
 export async function getSettings() {
   let s = await Settings.findOne({ key: 'main' });

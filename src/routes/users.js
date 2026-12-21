@@ -1,10 +1,19 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
-import { User, Contribution } from '../models/index.js';
+import { User, Contribution, getSettings } from '../models/index.js';
 import { requireAdmin } from '../middleware/auth.js';
 import { ah, bad, isId, notFound, str, validPassword } from '../utils/helpers.js';
 
 const r = Router();
+
+/** The amount must be one of the options in Settings. */
+async function planAmount(v) {
+  const s = await getSettings();
+  if (v === undefined || v === null || v === '') return s.monthlyAmount;
+  const n = Number(v);
+  if (!s.plans.some((p) => p.amount === n)) throw bad('INVALID_PLAN');
+  return n;
+}
 
 /** Everyone can see the member list (names only); admin sees full details. */
 r.get(
@@ -35,6 +44,7 @@ r.post(
       phone: str(req.body.phone, 20),
       role: req.body.role === 'admin' ? 'admin' : 'user',
       isMember: req.body.isMember === undefined ? true : !!req.body.isMember,
+      monthlyAmount: await planAmount(req.body.monthlyAmount),
       language: req.body.language === 'en' ? 'en' : 'ta',
       passwordHash: await bcrypt.hash(password, 10),
       mustChangePassword: true,
@@ -62,6 +72,7 @@ r.put(
       user.role = req.body.role === 'admin' ? 'admin' : 'user';
     }
     if (req.body.isMember !== undefined) user.isMember = !!req.body.isMember;
+    if (req.body.monthlyAmount !== undefined) user.monthlyAmount = await planAmount(req.body.monthlyAmount);
     if (req.body.active !== undefined) {
       if (self && !req.body.active) throw bad('CANNOT_DISABLE_SELF');
       user.active = !!req.body.active;

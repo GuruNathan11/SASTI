@@ -32,7 +32,7 @@ app.use(
     },
   })
 );
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '10mb' })); // room for several QR images in Settings
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 app.use('/api/auth', authRoutes);
@@ -50,7 +50,6 @@ app.use('/api/settings', member, settings);
 app.use('/api/dashboard', member, dashboardRoutes);
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'NOT_FOUND' }));
-app.use('/', (req, res) => res.status(200).json("Welcome To Kandha Sasti Thirupani Kulu"));
 
 // Serve the built React app when it exists (single Render service for web + API)
 const __dirname = path.dirname(fileURLToPath(import.meta.url));

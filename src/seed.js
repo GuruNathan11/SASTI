@@ -16,7 +16,17 @@ const DEFAULT_CATEGORIES = [
 
 /** First start: create settings, the first admin and some starter categories. Safe to run every start. */
 export async function seed() {
-  await getSettings();
+  // Move an older single QR image into the matching amount option
+  const s = await getSettings();
+  if (!s.plans?.length) {
+    s.plans = [{ amount: s.monthlyAmount || 500, qrImage: s.qrImage || '' }];
+    await s.save();
+  } else if (s.qrImage && !s.plans.some((p) => p.qrImage)) {
+    const p = s.plans.find((x) => x.amount === s.monthlyAmount) || s.plans[0];
+    p.qrImage = s.qrImage;
+    s.qrImage = '';
+    await s.save();
+  }
 
   if (!(await User.exists({ role: 'admin' }))) {
     await User.create({

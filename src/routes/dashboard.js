@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { Contribution, Donation, LedgerEntry, User, getSettings } from '../models/index.js';
+import { Contribution, Donation, LedgerEntry, User, getSettings, amountFor } from '../models/index.js';
 import { ah, yearRange } from '../utils/helpers.js';
 
 const r = Router();
@@ -38,7 +38,7 @@ r.get(
     ]);
 
     const settings = await getSettings();
-    const members = await User.find({ active: true, isMember: true }).select('name').sort({ name: 1 }).lean();
+    const members = await User.find({ active: true, isMember: true }).select('name monthlyAmount').sort({ name: 1 }).lean();
     const paidCounts = await Contribution.aggregate([
       { $match: { year } },
       { $group: { _id: '$user', months: { $push: '$month' }, total: { $sum: '$amount' } } },
@@ -50,13 +50,15 @@ r.get(
       const paidMonths = p ? p.months.sort((a, b) => a - b) : [];
       const pendingMonths = [];
       for (let mo = 1; mo <= due; mo++) if (!paidMonths.includes(mo)) pendingMonths.push(mo);
+      const monthlyAmount = amountFor(m, settings);
       return {
         _id: m._id,
         name: m.name,
+        monthlyAmount,
         paidMonths,
         paidTotal: p ? p.total : 0,
         pendingMonths,
-        pendingAmount: pendingMonths.length * settings.monthlyAmount,
+        pendingAmount: pendingMonths.length * monthlyAmount,
       };
     });
 
